@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG System - PDF Q&A</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 2rem;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 3rem;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 3rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .header p {
+            font-size: 1.2rem;
+            opacity: 0.9;
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        @media (max-width: 968px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: white;
+            border-radius: 20px;
+            padding: 2rem;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 25px 70px rgba(0,0,0,0.4);
+        }
+
+        .card h2 {
+            font-size: 1.8rem;
+            margin-bottom: 1.5rem;
+            color: #667eea;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .icon {
+            font-size: 2rem;
+        }
+
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 3rem 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: linear-gradient(135deg, #f5f7ff 0%, #e8ecff 100%);
+        }
+
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: linear-gradient(135deg, #e8ecff 0%, #dce3ff 100%);
+            transform: scale(1.02);
+        }
+
+        .upload-area.dragover {
+            background: linear-gradient(135deg, #dce3ff 0%, #d0d9ff 100%);
+            border-color: #764ba2;
+        }
+
+        .upload-icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .input-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: #555;
+        }
+
+        .input-group input,
+        .input-group textarea {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            font-family: inherit;
+        }
+
+        .input-group input:focus,
+        .input-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .input-group textarea {
+            resize: vertical;
+            min-height: 120px;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            width: 100%;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 1rem;
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 1rem;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .result {
+            margin-top: 1.5rem;
+            padding: 1.5rem;
+            border-radius: 10px;
+            background: #f8f9ff;
+            border-left: 4px solid #667eea;
+        }
+
+        .result.success {
+            background: #f0fdf4;
+            border-left-color: #22c55e;
+        }
+
+        .result.error {
+            background: #fef2f2;
+            border-left-color: #ef4444;
+        }
+
+        .answer-box {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 10px;
+            margin-top: 1rem;
+            border: 2px solid #e0e0e0;
+        }
+
+        .answer-box h3 {
+            color: #667eea;
+            margin-bottom: 1rem;
+            font-size: 1.2rem;
+        }
+
+        .answer-text {
+            line-height: 1.8;
+            color: #333;
+            margin-bottom: 1.5rem;
+        }
+
+        .sources {
+            margin-top: 1.5rem;
+        }
+
+        .sources h4 {
+            color: #555;
+            margin-bottom: 1rem;
+            font-size: 1rem;
+        }
+
+        .source-item {
+            background: #f8f9ff;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 0.75rem;
+            border-left: 3px solid #667eea;
+        }
+
+        .source-meta {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+            font-size: 0.85rem;
+            color: #666;
+        }
+
+        .similarity-badge {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+
+        .source-content {
+            font-size: 0.9rem;
+            color: #555;
+            line-height: 1.6;
+        }
+
+        .documents-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .document-item {
+            background: #f8f9ff;
+            padding: 1rem;
+            border-radius: 10px;
+            margin-bottom: 1rem;
+            border-left: 4px solid #667eea;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .document-item:hover {
+            background: #e8ecff;
+            transform: translateX(5px);
+        }
+
+        .document-title {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 0.5rem;
+        }
+
+        .document-meta {
+            font-size: 0.85rem;
+            color: #666;
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .status-badge {
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .status-completed {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .status-processing {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .status-failed {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .full-width-card {
+            grid-column: 1 / -1;
+        }
+
+        .file-info {
+            margin-top: 1rem;
+            padding: 1rem;
+            background: #f0fdf4;
+            border-radius: 10px;
+            border-left: 4px solid #22c55e;
+        }
+
+        .file-info p {
+            margin: 0.25rem 0;
+            color: #166534;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 RAG System</h1>
+            <p>Upload PDFs and ask questions powered by AI</p>
+        </div>
+
+        <div class="main-grid">
+            <!-- Upload Section -->
+            <div class="card">
+                <h2><span class="icon">📤</span> Upload Document</h2>
+                
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">📄</div>
+                    <p><strong>Click to upload</strong> or drag and drop</p>
+                    <p style="font-size: 0.9rem; color: #666; margin-top: 0.5rem;">PDF, DOCX, TXT, JSON, CSV</p>
+                </div>
+                
+                <input type="file" id="fileInput" accept=".pdf,.docx,.txt,.json,.csv">
+                
+                <div id="fileInfo" class="file-info" style="display: none;"></div>
+                
+                <div class="input-group" style="margin-top: 1.5rem;">
+                    <label for="tenantId">Tenant ID</label>
+                    <input type="text" id="tenantId" value="default" placeholder="Enter tenant ID">
+                </div>
+                
+                <div class="input-group">
+                    <label for="docTitle">Document Title (Optional)</label>
+                    <input type="text" id="docTitle" placeholder="Enter document title">
+                </div>
+                
+                <button class="btn" id="uploadBtn" disabled>Upload Document</button>
+                
+                <div class="loading" id="uploadLoading">
+                    <div class="spinner"></div>
+                    <p>Uploading and processing...</p>
+                </div>
+                
+                <div id="uploadResult"></div>
+            </div>
+
+            <!-- Query Section -->
+            <div class="card">
+                <h2><span class="icon">💬</span> Ask Questions</h2>
+                
+                <div class="input-group">
+                    <label for="queryTenantId">Tenant ID</label>
+                    <input type="text" id="queryTenantId" value="default" placeholder="Enter tenant ID">
+                </div>
+                
+                <div class="input-group">
+                    <label for="question">Your Question</label>
+                    <textarea id="question" placeholder="What would you like to know about your documents?"></textarea>
+                </div>
+                
+                <div class="input-group">
+                    <label for="topK">Number of Sources (Top-K)</label>
+                    <input type="number" id="topK" value="5" min="1" max="10">
+                </div>
+                
+                <button class="btn" id="queryBtn">Ask Question</button>
+                
+                <div class="loading" id="queryLoading">
+                    <div class="spinner"></div>
+                    <p>Searching and generating answer...</p>
+                </div>
+                
+                <div id="queryResult"></div>
+            </div>
+
+            <!-- Documents List -->
+            <div class="card full-width-card">
+                <h2><span class="icon">📚</span> Your Documents</h2>
+                
+                <div class="input-group">
+                    <label for="listTenantId">Tenant ID</label>
+                    <input type="text" id="listTenantId" value="default" placeholder="Enter tenant ID">
+                </div>
+                
+                <button class="btn" id="refreshBtn">Refresh Documents</button>
+                
+                <div class="loading" id="listLoading">
+                    <div class="spinner"></div>
+                    <p>Loading documents...</p>
+                </div>
+                
+                <div class="documents-list" id="documentsList"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000';
+
+        // Upload functionality
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const fileInfo = document.getElementById('fileInfo');
+        let selectedFile = null;
+
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFileSelect(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFileSelect(e.target.files[0]);
+            }
+        });
+
+        function handleFileSelect(file) {
+            selectedFile = file;
+            uploadBtn.disabled = false;
+            
+            fileInfo.style.display = 'block';
+            fileInfo.innerHTML = `
+                <p><strong>Selected:</strong> ${file.name}</p>
+                <p><strong>Size:</strong> ${(file.size / 1024).toFixed(2)} KB</p>
+                <p><strong>Type:</strong> ${file.type || 'Unknown'}</p>
+            `;
+        }
+
+        uploadBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+
+            const tenantId = document.getElementById('tenantId').value;
+            const title = document.getElementById('docTitle').value;
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+            formData.append('tenant_id', tenantId);
+            if (title) formData.append('title', title);
+
+            showLoading('uploadLoading', true);
+            uploadBtn.disabled = true;
+
+            try {
+                const response = await fetch(`${API_BASE}/upload`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showResult('uploadResult', 'success', `
+                        <h3>✅ Upload Successful!</h3>
+                        <p><strong>Document ID:</strong> ${data.id}</p>
+                        <p><strong>Title:</strong> ${data.title}</p>
+                        <p><strong>Chunks:</strong> ${data.total_chunks}</p>
+                        <p><strong>Status:</strong> ${data.status}</p>
+                    `);
+                    
+                    // Reset form
+                    selectedFile = null;
+                    fileInput.value = '';
+                    fileInfo.style.display = 'none';
+                    document.getElementById('docTitle').value = '';
+                    
+                    // Refresh documents list
+                    loadDocuments();
+                } else {
+                    showResult('uploadResult', 'error', `
+                        <h3>❌ Upload Failed</h3>
+                        <p>${data.detail || 'Unknown error'}</p>
+                    `);
+                }
+            } catch (error) {
+                showResult('uploadResult', 'error', `
+                    <h3>❌ Error</h3>
+                    <p>${error.message}</p>
+                `);
+            } finally {
+                showLoading('uploadLoading', false);
+                uploadBtn.disabled = false;
+            }
+        });
+
+        // Query functionality
+        document.getElementById('queryBtn').addEventListener('click', async () => {
+            const question = document.getElementById('question').value.trim();
+            const tenantId = document.getElementById('queryTenantId').value;
+            const topK = parseInt(document.getElementById('topK').value);
+
+            if (!question) {
+                alert('Please enter a question');
+                return;
+            }
+
+            showLoading('queryLoading', true);
+
+            try {
+                const response = await fetch(`${API_BASE}/query`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        question,
+                        tenant_id: tenantId,
+                        top_k: topK
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    let sourcesHtml = '';
+                    if (data.sources && data.sources.length > 0) {
+                        sourcesHtml = `
+                            <div class="sources">
+                                <h4>📚 Sources (${data.sources.length})</h4>
+                                ${data.sources.map((source, idx) => `
+                                    <div class="source-item">
+                                        <div class="source-meta">
+                                            <span><strong>Source ${idx + 1}</strong> - Chunk #${source.chunk_index}</span>
+                                            <span class="similarity-badge">${(source.similarity * 100).toFixed(1)}% match</span>
+                                        </div>
+                                        <div class="source-content">${source.content}</div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        `;
+                    }
+
+                    showResult('queryResult', 'success', `
+                        <div class="answer-box">
+                            <h3>💡 Answer</h3>
+                            <div class="answer-text">${data.answer}</div>
+                            ${sourcesHtml}
+                        </div>
+                    `);
+                } else {
+                    showResult('queryResult', 'error', `
+                        <h3>❌ Query Failed</h3>
+                        <p>${data.detail || 'Unknown error'}</p>
+                    `);
+                }
+            } catch (error) {
+                showResult('queryResult', 'error', `
+                    <h3>❌ Error</h3>
+                    <p>${error.message}</p>
+                `);
+            } finally {
+                showLoading('queryLoading', false);
+            }
+        });
+
+        // Documents list
+        document.getElementById('refreshBtn').addEventListener('click', loadDocuments);
+
+        async function loadDocuments() {
+            const tenantId = document.getElementById('listTenantId').value;
+            showLoading('listLoading', true);
+
+            try {
+                const response = await fetch(`${API_BASE}/documents?tenant_id=${tenantId}&limit=50`);
+                const data = await response.json();
+
+                const listDiv = document.getElementById('documentsList');
+
+                if (response.ok && data.length > 0) {
+                    listDiv.innerHTML = data.map(doc => `
+                        <div class="document-item">
+                            <div class="document-title">${doc.title || doc.filename}</div>
+                            <div class="document-meta">
+                                <span>📄 ${doc.filename}</span>
+                                <span>📦 ${doc.total_chunks || 0} chunks</span>
+                                <span>📅 ${new Date(doc.created_at).toLocaleDateString()}</span>
+                                <span class="status-badge status-${doc.status}">${doc.status}</span>
+                            </div>
+                        </div>
+                    `).join('');
+                } else {
+                    listDiv.innerHTML = '<p style="text-align: center; color: #666; padding: 2rem;">No documents found. Upload your first document!</p>';
+                }
+            } catch (error) {
+                document.getElementById('documentsList').innerHTML = `
+                    <p style="text-align: center; color: #ef4444; padding: 2rem;">Error loading documents: ${error.message}</p>
+                `;
+            } finally {
+                showLoading('listLoading', false);
+            }
+        }
+
+        // Helper functions
+        function showLoading(elementId, show) {
+            const element = document.getElementById(elementId);
+            if (show) {
+                element.classList.add('active');
+            } else {
+                element.classList.remove('active');
+            }
+        }
+
+        function showResult(elementId, type, html) {
+            const element = document.getElementById(elementId);
+            element.className = `result ${type}`;
+            element.innerHTML = html;
+        }
+
+        // Load documents on page load
+        loadDocuments();
+    </script>
+</body>
+</html>
